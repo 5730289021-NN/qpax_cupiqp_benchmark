@@ -1,0 +1,48 @@
+name: benchmark
+
+on:
+  push:
+    branches: [master, main]
+    paths: ["bench/**", "scripts/**", "pyproject.toml", ".github/workflows/benchmark.yml"]
+  workflow_dispatch:
+    inputs:
+      cuda:
+        description: CUDA major version of the runner's driver (12 or 13)
+        default: "13"
+      repeats:
+        description: Timed runs per batch size
+        default: "5"
+      neqs:
+        description: Equality-constraint counts to run
+        default: "0 8 16"
+
+concurrency:
+  group: benchmark # one at a time: runs on the same GPU would skew each other
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 120
+    env:
+      CUDA: ${{ inputs.cuda || '13' }}
+      REPEATS: ${{ inputs.repeats || '5' }}
+      NEQS: ${{ inputs.neqs || '0 8 16' }}
+      UV_PYTHON: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Machine
+        run: |
+          nvidia-smi || true
+          lscpu | grep -E 'Model name|^CPU\(s\)' || true
+      - name: Run benchmark
+        run: scripts/run_all.sh
+      - name: Summary
+        if: always()
+        run: test -f results/REPORT.md && cat results/REPORT.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ github.run_id }}
+          path: results/

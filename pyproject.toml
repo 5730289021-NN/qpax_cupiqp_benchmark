@@ -1,0 +1,26 @@
+[project]
+name = "qpax-cupiqp-benchmark"
+version = "0.1.0"
+description = "Head-to-head benchmark of the qpax (JAX) and cuPIQP (Warp) batched QP solvers."
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "numpy>=2.0",
+  "jax>=0.6",
+  # Pinned to the commits benchmarked; bump deliberately.
+  "qpax @ git+https://github.com/5730289021-NN/qpax@7b14726a238ea1f1a0eba269bba3a9778a783452",
+]
+
+[project.optional-dependencies]
+# GPU runs. Pick the extra that matches the CUDA version `nvidia-smi` reports.
+cuda12 = [
+  "jax[cuda12]>=0.6",
+  "cupiqp[cuda12] @ git+https://github.com/5730289021-NN/cupiqp@d538dda8c93a76a16fcddc2f98c24c98133a7937",
+]
+cuda13 = [
+  "jax[cuda13]>=0.6",
+  "cupiqp[cuda13] @ git+https://github.com/5730289021-NN/cupiqp@d538dda8c93a76a16fcddc2f98c24c98133a7937",
+]
+
+[tool.uv]
+package = false
+conflicts = [[{ extra = "cuda12" }, { extra = "cuda13" }]]
