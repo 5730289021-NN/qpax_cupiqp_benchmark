@@ -12,6 +12,8 @@ recorded too.
 import argparse
 
 CONFIGS = {
+    # float64 at cuPIQP's default tolerance (1e-8): a cross-check of the reference.
+    "f64": {"f64": True, "eps": None},
     # cuPIQP's float32 defaults (eps 1e-4: it warns that tighter may fail).
     "f32": {"f64": False, "eps": None},
     # float32 with qpax's tolerance.
@@ -114,7 +116,8 @@ def main():
             "solver": "cupiqp",
             "config": args.config,
             "platform": "gpu",
-            "device": f"{device.alias} ({device.name})",
+            "device": device.alias,
+            "device_name": device.name,
             "neq": args.neq,
             "settings": settings_used,
             "versions": {"warp": wp.config.version, "cupiqp": getattr(cupiqp, "__version__", None)},

@@ -7,7 +7,7 @@ TESTS.md section 1), drawn in float64 like qpax's ``dump_problems.py``:
     A ~ N(0, 1)^{m x 32},  b = A z0,  z0 = 0.5 * 1
 
 so every problem is feasible with a unique solution. The reference x is qpax's
-explicit float64 solver at solver_tol=1e-9 on the CPU.
+explicit float64 solver with tol_mode="scaled", solver_tol=1e-9, on the CPU.
 
     JAX_PLATFORMS=cpu python bench/make_problems.py
 """
@@ -53,7 +53,7 @@ def main():
     args = p.parse_args()
 
     ref_solve = jax.jit(
-        jax.vmap(lambda *a: pdip.solve_qp(*a, solver_tol=1e-9, max_iter=200))
+        jax.vmap(lambda *a: pdip.solve_qp(*a, solver_tol=1e-9, max_iter=200, tol_mode="scaled"))
     )
     C.DATA_DIR.mkdir(parents=True, exist_ok=True)
     for neq in args.neq:

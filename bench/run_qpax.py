@@ -88,6 +88,7 @@ def main():
             "config": args.config,
             "platform": platform,
             "device": str(device),
+            "device_name": "CPU" if platform == "cpu" else device.device_kind,
             "neq": args.neq,
             "settings": {"solver_tol": C.SOLVER_TOL, "max_iter": C.MAX_ITER, **cfg},
             "versions": {"jax": jax.__version__},
