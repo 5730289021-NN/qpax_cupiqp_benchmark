@@ -23,19 +23,19 @@ Single problem, median µs over the 4096 problems, each timed alone (best build 
 
 - **The active-set solvers are fastest on these problems.** quadprog takes 84–123 µs per problem
   and eigen-qld 96–142 µs. Both match the reference to about 1e-9 median (2e-7 max). They are
-  1.5–2x faster than PIQP and 3.5–4x faster than qpax per problem.
+  1.3–2.2x faster than PIQP f64 (best build each) and about 4x faster than qpax per problem.
 - **AVX2 helps PIQP the most.** At float64 it is 1.35–1.6x faster than the SSE2 build, because
   its dense KKT factorization is vectorized Eigen code. quadprog and eigen-qld gain 5–15%,
   since their loops are mostly scalar Givens/QR updates.
-- **AVX-512 adds little over AVX2.** PIQP f64 gains another 0–8%. quadprog gets slower, by up
-  to 20% (about 1.2x at batch 64 with no equalities), and float32 PIQP gets 5–15% slower.
+- **AVX-512 adds little over AVX2.** PIQP f64 gains another 0–5%. quadprog gets 8–19% slower,
+  and float32 PIQP is mostly slower too (up to 15%).
   With 32 variables, the vectors are too short to fill 512-bit registers.
 - **PIQP float32 is not faster than float64 here.** It needs more iterations (up to 50 vs 12),
-  and at batch 4096 it is 0.75–1.35x the float64 time. It is also less accurate.
+  and at batch 4096 (AVX-512 build) it takes 0.8–1.4x the float64 time. It is also less accurate.
 - **qpax is flat across ISA caps** (±1%). Its single-problem time is dominated by XLA dispatch
   and while-loop overhead, not by vector width.
 - **Batch 4096 = 4096 single solves in a row.** quadprog takes 0.33–0.52 s (AVX2) and PIQP f64
-  0.74–0.84 s (AVX-512). qpax takes 3.2 s with 16 equalities, and 10–15 s with 0 or 8: one
+  0.74–0.78 s (AVX-512). qpax takes 3.2 s with 16 equalities, and 10–15 s with 0 or 8: one
   problem there runs to the 100-iteration cap, and under `vmap` the whole batch waits for it.
   For comparison, cuPIQP's batch-4096 time on an RTX 5080 was 12–13 ms (see [RESULTS.md](RESULTS.md)).
 - **PIQP at its default eps (1e-8) still has a max error of 3e-5 against the reference.** The
