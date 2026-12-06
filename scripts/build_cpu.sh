@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Build cpu/bench_cpu.cpp against PIQP, quadprog and eigen-qld, twice:
+# Build cpu/bench_cpu.cpp against PIQP, quadprog and eigen-qld, three times:
 #   build/cpu-base/bench_cpu   -O3 (x86-64 baseline: SSE2, 128-bit vectors)
 #   build/cpu-avx2/bench_cpu   -O3 -mavx2 -mfma (256-bit vectors)
+#   build/cpu-avx512/bench_cpu -O3 + AVX-512 F/CD/VL/DQ/BW (512-bit vectors; needs an AVX-512 CPU to run)
 # The sources are cloned at the pinned commits below into third_party/.
 # Needs g++, gcc, gfortran (QLD is Fortran) and Eigen 3.4 headers (EIGEN_INC).
 #
-#   scripts/build_cpu.sh            # both variants
+#   scripts/build_cpu.sh            # all variants
 #   VARIANTS=avx2 scripts/build_cpu.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,7 +15,7 @@ PIQP_REV=0fec7e7471cd72cdbcfc47c16dd847faf0bddbac
 QUADPROG_REV=d37244a8737fb6ddd9d445088220c5e4d66ef283
 EIGEN_QLD_REV=2cd9592734007b5b2e4b504089f4504094c8a198
 EIGEN_INC=${EIGEN_INC:-/usr/include/eigen3}
-VARIANTS=${VARIANTS:-"base avx2"}
+VARIANTS=${VARIANTS:-"base avx2 avx512"}
 
 fetch() {  # fetch <dir> <github repo> <rev>
   local dir=third_party/$1
@@ -35,6 +36,7 @@ for v in $VARIANTS; do
   case $v in
     base) ARCH="" ;;
     avx2) ARCH="-mavx2 -mfma" ;;
+    avx512) ARCH="-mavx2 -mfma -mavx512f -mavx512cd -mavx512vl -mavx512dq -mavx512bw" ;;
     *) echo "unknown variant $v" >&2; exit 2 ;;
   esac
   FLAGS="-O3 -DNDEBUG $ARCH"

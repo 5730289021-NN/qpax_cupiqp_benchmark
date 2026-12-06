@@ -17,8 +17,12 @@
 //
 // Solvers: piqp_f64, piqp_f64tol5, piqp_f32, piqp_f32tol5, quadprog, qld.
 //
+// Then single-problem latency: every problem of the largest batch is solved
+// once more and timed on its own (one warm-up pass over them first).
+//
 // <out.bin> receives, for the largest batch: x (B x n float64), status
-// (B int32, 1 = solved), iterations (B int32, -1 if not reported).
+// (B int32, 1 = solved), iterations (B int32, -1 if not reported), and the
+// single-problem times (B float64, microseconds).
 
 #include <piqp/piqp.hpp>
 #include <eigen-qld/QLD.h>
@@ -248,9 +252,19 @@ int main(int argc, char** argv)
         std::fflush(stdout);
     }
 
+    std::vector<double> single_us(maxB);
+    for (int i = 0; i < maxB; ++i) runner->solve(i);  // warm-up
+    for (int i = 0; i < maxB; ++i) {
+        auto t0 = std::chrono::steady_clock::now();
+        runner->solve(i);
+        auto t1 = std::chrono::steady_clock::now();
+        single_us[i] = std::chrono::duration<double, std::micro>(t1 - t0).count();
+    }
+
     std::ofstream o(argv[4], std::ios::binary);
     o.write(reinterpret_cast<const char*>(runner->x.data()), sizeof(double) * size_t(maxB) * k.n);
     o.write(reinterpret_cast<const char*>(runner->status.data()), sizeof(int32_t) * maxB);
     o.write(reinterpret_cast<const char*>(runner->iters.data()), sizeof(int32_t) * maxB);
+    o.write(reinterpret_cast<const char*>(single_us.data()), sizeof(double) * maxB);
     return 0;
 }

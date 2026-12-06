@@ -47,16 +47,20 @@ The same problems are also solved by three CPU solvers, on one core:
 
 - `cpu/bench_cpu.cpp` links all three into one C++ program, so no Python call overhead is
   timed. `scripts/build_cpu.sh` clones them at pinned commits into `third_party/` and builds it
-  twice: `build/cpu-base` with `-O3` (x86-64 baseline: SSE2, 128-bit vectors) and
-  `build/cpu-avx2` with `-O3 -mavx2 -mfma` (256-bit vectors). It needs g++, gfortran and the
-  Eigen 3.4 headers (`apt install gfortran libeigen3-dev`; `run_all.sh` skips this part
-  without them).
+  three times: `build/cpu-base` with `-O3` (x86-64 baseline: SSE2, 128-bit vectors),
+  `build/cpu-avx2` with `-O3 -mavx2 -mfma` (256-bit) and `build/cpu-avx512` with AVX-512
+  F/CD/VL/DQ/BW added (512-bit; `run_all.sh` runs it only on a CPU with AVX-512). It needs g++,
+  gfortran and the Eigen 3.4 headers (`apt install gfortran libeigen3-dev`; `run_all.sh` skips
+  this part without them).
 - A batch of B problems is solved one after another. Per problem, the timed work is copying
   its data into a solver that was allocated beforehand (PIQP: `update()` with all data, then
   `solve()`), and solving. Same median-of-`REPEATS` after one warm-up as above.
+- **Single-problem latency:** each of the 4096 problems is also solved and timed on its own
+  (after a warm-up pass); the report gives the median and p90 (`single_problem_us` in the
+  JSON). For qpax this is the batch-1 `jit(vmap(solve_qp))` function, data already on the device.
 - qpax is re-run on the CPU with XLA capped to the matching ISA
-  (`--xla_cpu_max_isa=SSE4_2` for base, `AVX2` for avx2): XLA otherwise uses every ISA the
-  host has (AVX-512 on many CPUs). Its config is tagged `e32s-base` / `e32s-avx2`.
+  (`--xla_cpu_max_isa=SSE4_2` / `AVX2` / `AVX512`): XLA otherwise uses every ISA the host
+  has. Its config is tagged `e32s-base` / `e32s-avx2` / `e32s-avx512`.
 - `bench/run_cpu_solvers.py --solver piqp_f64 --build avx2 --neq 8` runs one of them.
 
 ## Running

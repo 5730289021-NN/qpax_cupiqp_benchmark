@@ -68,6 +68,14 @@ def accuracy(x: np.ndarray, x_ref: np.ndarray) -> dict[str, float]:
     return {"err_median": float(np.median(err)), "err_max": float(np.max(err))}
 
 
+def latency_stats(us) -> dict[str, float]:
+    """Summary of per-problem solve times (microseconds), each problem timed alone."""
+    us = np.asarray(us, dtype=np.float64)
+    return {"n": int(len(us)), "median": float(np.median(us)), "mean": float(np.mean(us)),
+            "p10": float(np.percentile(us, 10)), "p90": float(np.percentile(us, 90)),
+            "p99": float(np.percentile(us, 99)), "max": float(np.max(us))}
+
+
 def machine_info() -> dict:
     info = {"host": platform.node(), "python": platform.python_version()}
     try:

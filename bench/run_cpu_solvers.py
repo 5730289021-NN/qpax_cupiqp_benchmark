@@ -29,7 +29,7 @@ SOLVERS = {
     "quadprog": ("quadprog", "f64", {"dtype": "float64", "method": "Goldfarb-Idnani dual active set"}),
     "qld": ("eigen-qld", "f64", {"dtype": "float64", "eps": 1e-12, "method": "QL (Schittkowski), Fortran"}),
 }
-BUILDS = ("base", "avx2")
+BUILDS = ("base", "avx2", "avx512")
 
 
 def write_bank(bank: dict, path: Path) -> None:
@@ -72,6 +72,7 @@ def main():
     x = np.frombuffer(raw, np.float64, B_max * n).reshape(B_max, n)
     status = np.frombuffer(raw, np.int32, B_max, offset=8 * B_max * n)
     iters = np.frombuffer(raw, np.int32, B_max, offset=8 * B_max * n + 4 * B_max)
+    single_us = np.frombuffer(raw, np.float64, B_max, offset=8 * B_max * n + 8 * B_max)
 
     times = {}
     for line in proc.stdout.splitlines():
@@ -110,6 +111,7 @@ def main():
             "device": "cpu",
             "device_name": "CPU",
             "neq": args.neq,
+            "single_problem_us": C.latency_stats(single_us),
             "settings": {**settings, "max_iter": C.MAX_ITER if solver == "piqp" else None,
                          "build": args.build, "compile_flags": flags},
             "rows": rows,

@@ -9,6 +9,7 @@ precision, or float32 runs would silently promote to float64.
 
 import argparse
 import os
+import time
 
 CONFIGS = {
     # TESTS.md's headline config: float32, scaled tolerance, full-precision matmuls.
@@ -24,6 +25,8 @@ def main():
     p.add_argument("--neq", type=int, default=0)
     p.add_argument("--repeats", type=int, default=5)
     p.add_argument("--batches", type=int, nargs="+", default=None)
+    p.add_argument("--single", type=int, default=0,
+                   help="also time the first N problems one at a time (batch-1 function)")
     p.add_argument("--tag", default="", help="suffix for the config name, e.g. the XLA ISA cap")
     args = p.parse_args()
     cfg = CONFIGS[args.config]
@@ -83,6 +86,23 @@ def main():
             flush=True,
         )
 
+    single = None
+    if args.single:
+        # Each problem alone, through the batch-1 compiled function, data already on device.
+        probs = [[jax.device_put(bank[k][i:i + 1].astype(dtype), device) for k in C.KEYS]
+                 for i in range(args.single)]
+        jax.block_until_ready(solve(*probs[0]))  # compile / warm-up
+        for a in probs:  # warm-up pass, like the C++ harness
+            jax.block_until_ready(solve(*a))
+        us = []
+        for a in probs:
+            t0 = time.perf_counter()
+            jax.block_until_ready(solve(*a))
+            us.append(1e6 * (time.perf_counter() - t0))
+        single = C.latency_stats(us)
+        print(f"qpax {config} single problem: median {single['median']:.1f} us, "
+              f"p90 {single['p90']:.1f}, max {single['max']:.1f}", flush=True)
+
     platform = "gpu" if device.platform in ("gpu", "cuda") else device.platform
     C.write_result(
         f"qpax_{config}_{platform}_neq{args.neq}",
@@ -97,6 +117,7 @@ def main():
                          "xla_flags": os.environ.get("XLA_FLAGS")},
             "versions": {"jax": jax.__version__},
             "rows": rows,
+            **({"single_problem_us": single} if single else {}),
         },
         x_last,
     )
