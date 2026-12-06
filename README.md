@@ -1,6 +1,6 @@
 # qpax vs cuPIQP benchmark
 
-**Latest results: [RESULTS.md](RESULTS.md).**
+**Latest results: [RESULTS.md](RESULTS.md) (GPU), [RESULTS_CPU.md](RESULTS_CPU.md) (CPU solvers PIQP, quadprog, eigen-qld; SSE2 / AVX2 / AVX-512).**
 
 Compares the batched QP solvers [qpax](https://github.com/5730289021-NN/qpax) (JAX) and
 [cuPIQP](https://github.com/5730289021-NN/cupiqp) (NVIDIA Warp) on the same problems.
