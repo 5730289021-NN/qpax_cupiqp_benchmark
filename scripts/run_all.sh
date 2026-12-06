@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Run the whole benchmark: problems, qpax (CPU + each GPU), cuPIQP (each GPU), report.
+# Run the whole benchmark: problems, qpax (CPU + each GPU), cuPIQP (each GPU),
+# the CPU solvers PIQP / quadprog / eigen-qld (one core, SSE2 and AVX2 builds), report.
 #
 #   CUDA=13 GPUS="0 1" scripts/run_all.sh   # needs uv and an NVIDIA GPU
 #   SKIP_GPU=1 scripts/run_all.sh           # qpax on the CPU only
 #
 # Env: CUDA (12|13, default 13); GPUS: GPU indices in PCI bus order, as nvidia-smi
 # lists them (default: all); REPEATS (default 5); CPU_CORE (default 2);
-# NEQS (default "0 8 16"); SKIP_CPU=1; SKIP_GPU=1.
+# NEQS (default "0 8 16"); SKIP_CPU=1; SKIP_GPU=1; SKIP_CPU_SOLVERS=1.
 #
 # Each GPU gets its own pass with only that GPU visible, so JAX and Warp cannot
 # pick different devices. Results: results/cpu/, results/gpu<index>/, results/REPORT.md.
@@ -37,6 +38,33 @@ if [[ -z "${SKIP_CPU:-}" ]]; then
     BENCH_RESULTS_DIR=results/cpu JAX_PLATFORMS=cpu \
       XLA_FLAGS="--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1" \
       "${PIN[@]}" $PY bench/run_qpax.py --config e32s --neq "$neq" --repeats "$REPEATS"
+  done
+fi
+
+if [[ -z "${SKIP_CPU_SOLVERS:-}" ]] && ! { command -v gfortran >/dev/null \
+    && [[ -f ${EIGEN_INC:-/usr/include/eigen3}/Eigen/Dense ]]; }; then
+  echo "::warning::skipping PIQP/quadprog/eigen-qld: needs gfortran and Eigen 3 headers" \
+    "(apt install gfortran libeigen3-dev, or set EIGEN_INC)"
+  SKIP_CPU_SOLVERS=1
+fi
+if [[ -z "${SKIP_CPU_SOLVERS:-}" ]]; then
+  # PIQP (dense), quadprog and eigen-qld, compiled twice: -O3 (SSE2) and -O3 -mavx2 -mfma.
+  # qpax is re-run with XLA capped to the matching vector ISA for a like-for-like column
+  # (XLA's default above uses every ISA the CPU has, e.g. AVX-512).
+  scripts/build_cpu.sh
+  PIN=()
+  command -v taskset >/dev/null && PIN=(taskset -c "$CPU_CORE")
+  XLA1="--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1"
+  for neq in $NEQS; do
+    for build in base avx2; do
+      isa=$([[ $build == base ]] && echo SSE4_2 || echo AVX2)
+      BENCH_RESULTS_DIR=results/cpu JAX_PLATFORMS=cpu XLA_FLAGS="$XLA1 --xla_cpu_max_isa=$isa" \
+        "${PIN[@]}" $PY bench/run_qpax.py --config e32s --tag "$build" --neq "$neq" --repeats "$REPEATS"
+      for s in piqp_f64 piqp_f64tol5 piqp_f32 piqp_f32tol5 quadprog qld; do
+        BENCH_RESULTS_DIR=results/cpu "${PIN[@]}" $PY bench/run_cpu_solvers.py \
+          --solver "$s" --build "$build" --neq "$neq" --repeats "$REPEATS"
+      done
+    done
   done
 fi
 

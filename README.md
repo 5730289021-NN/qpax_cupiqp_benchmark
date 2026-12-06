@@ -32,6 +32,33 @@ own precision. It also saves a reference solution (qpax float64, `tol_mode="scal
 - qpax on the CPU is pinned to one core with XLA single-threaded, as in TESTS.md. cuPIQP is GPU-only.
 - The two solvers use different stopping tests: qpax uses scaled KKT residuals, and cuPIQP uses PIQP's absolute and relative residuals and duality gap. That is why the report shows each run's error against the shared reference, next to its time.
 
+## CPU solvers: PIQP, quadprog, eigen-qld
+
+The same problems are also solved by three CPU solvers, on one core:
+
+| run | library | method | stopping rule |
+|---|---|---|---|
+| `piqp f64` | [PIQP](https://github.com/PREDICT-EPFL/piqp) `DenseSolver<double>` (C++, header-only) | proximal interior point | PIQP defaults (eps 1e-8 abs, 1e-9 rel), `max_iter=100` |
+| `piqp f64tol5` | same | same | eps_abs = eps_rel = gap eps = 1e-5 |
+| `piqp f32` | `DenseSolver<float>` | same | eps 1e-4 (like cuPIQP `f32`) |
+| `piqp f32tol5` | `DenseSolver<float>` | same | eps 1e-5 |
+| `quadprog f64` | [quadprog](https://github.com/quadprog/quadprog) `qpgen2_` (C) | Goldfarb–Idnani dual active set | exact (active set) |
+| `eigen-qld f64` | [eigen-qld](https://github.com/jrl-umi3218/eigen-qld) `Eigen::QLD` (Fortran QLD) | Schittkowski's QL dual active set | eps 1e-12 (default) |
+
+- `cpu/bench_cpu.cpp` links all three into one C++ program, so no Python call overhead is
+  timed. `scripts/build_cpu.sh` clones them at pinned commits into `third_party/` and builds it
+  twice: `build/cpu-base` with `-O3` (x86-64 baseline: SSE2, 128-bit vectors) and
+  `build/cpu-avx2` with `-O3 -mavx2 -mfma` (256-bit vectors). It needs g++, gfortran and the
+  Eigen 3.4 headers (`apt install gfortran libeigen3-dev`; `run_all.sh` skips this part
+  without them).
+- A batch of B problems is solved one after another. Per problem, the timed work is copying
+  its data into a solver that was allocated beforehand (PIQP: `update()` with all data, then
+  `solve()`), and solving. Same median-of-`REPEATS` after one warm-up as above.
+- qpax is re-run on the CPU with XLA capped to the matching ISA
+  (`--xla_cpu_max_isa=SSE4_2` for base, `AVX2` for avx2): XLA otherwise uses every ISA the
+  host has (AVX-512 on many CPUs). Its config is tagged `e32s-base` / `e32s-avx2`.
+- `bench/run_cpu_solvers.py --solver piqp_f64 --build avx2 --neq 8` runs one of them.
+
 ## Running
 
 On the self-hosted GPU runner, through GitHub Actions: push a change to `bench/`, `scripts/`
@@ -50,7 +77,7 @@ CUDA=13 scripts/run_all.sh
 ```
 
 ```bash
-SKIP_GPU=1 scripts/run_all.sh   # qpax on the CPU only
+SKIP_GPU=1 scripts/run_all.sh   # CPU only: qpax, PIQP, quadprog, eigen-qld
 ```
 
 Individual pieces: `bench/make_problems.py`, `bench/run_qpax.py --config e32s --neq 8`,

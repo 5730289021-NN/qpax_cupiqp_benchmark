@@ -3,7 +3,7 @@ name: benchmark
 on:
   push:
     branches: [master, main]
-    paths: ["bench/**", "scripts/**", "pyproject.toml", ".github/workflows/benchmark.yml"]
+    paths: ["bench/**", "cpu/**", "scripts/**", "pyproject.toml", ".github/workflows/benchmark.yml"]
   workflow_dispatch:
     inputs:
       cuda:

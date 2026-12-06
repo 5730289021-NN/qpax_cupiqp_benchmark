@@ -8,6 +8,7 @@ precision, or float32 runs would silently promote to float64.
 """
 
 import argparse
+import os
 
 CONFIGS = {
     # TESTS.md's headline config: float32, scaled tolerance, full-precision matmuls.
@@ -23,8 +24,10 @@ def main():
     p.add_argument("--neq", type=int, default=0)
     p.add_argument("--repeats", type=int, default=5)
     p.add_argument("--batches", type=int, nargs="+", default=None)
+    p.add_argument("--tag", default="", help="suffix for the config name, e.g. the XLA ISA cap")
     args = p.parse_args()
     cfg = CONFIGS[args.config]
+    config = f"{args.config}-{args.tag}" if args.tag else args.config
 
     import jax
 
@@ -74,7 +77,7 @@ def main():
         x_last = x
         r = rows[-1]
         print(
-            f"qpax {args.config} {device.platform} neq={args.neq} B={B:5d}: "
+            f"qpax {config} {device.platform} neq={args.neq} B={B:5d}: "
             f"{r['time_ms']:9.3f} ms  conv {100 * r['converged']:5.1f}%  "
             f"iters {r['iters_median']:.0f}/{r['iters_max']}  err max {r['err_max']:.1e}",
             flush=True,
@@ -82,15 +85,16 @@ def main():
 
     platform = "gpu" if device.platform in ("gpu", "cuda") else device.platform
     C.write_result(
-        f"qpax_{args.config}_{platform}_neq{args.neq}",
+        f"qpax_{config}_{platform}_neq{args.neq}",
         {
             "solver": "qpax",
-            "config": args.config,
+            "config": config,
             "platform": platform,
             "device": str(device),
             "device_name": "CPU" if platform == "cpu" else device.device_kind,
             "neq": args.neq,
-            "settings": {"solver_tol": C.SOLVER_TOL, "max_iter": C.MAX_ITER, **cfg},
+            "settings": {"solver_tol": C.SOLVER_TOL, "max_iter": C.MAX_ITER, **cfg,
+                         "xla_flags": os.environ.get("XLA_FLAGS")},
             "versions": {"jax": jax.__version__},
             "rows": rows,
         },
